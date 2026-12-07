@@ -108,13 +108,14 @@ GROUP BY 1, 2
 ORDER BY 1, 2;
 
 -- Q8  Market: average daily return by sector and year  [Pivot table or heat map; rows = Sector, columns = Year]
-SELECT i.Sector                                   AS "Sector",
-       d.Year                                     AS "Year",
-       ROUND(100 * AVG(m.DailyReturn), 3)         AS "Avg daily return (%)"
+SELECT i.Sector                            AS "Sector",
+       d.Year::text                        AS "Year",
+       ROUND(100 * AVG(m.DailyReturn), 3)  AS "Avg daily return (%)"
 FROM dw.FactMarketData m
 JOIN dw.DimInstrument i ON i.InstrumentKey = m.InstrumentKey
 JOIN dw.DimDate d       ON d.DateKey       = m.DateKey
 WHERE m.DailyReturn IS NOT NULL
+  AND i.AssetClass = 'Equity'
   [[AND i.Sector = {{sector}}]]
   [[AND d.FullDate >= {{start_date}}]]
   [[AND d.FullDate <= {{end_date}}]]

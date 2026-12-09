@@ -173,10 +173,11 @@ docker-compose.yml   Postgres + Metabase
 .env.example         config template (copy to .env)
 setup.sh             one-command setup (containers, schema, load, validation)
 setup_windows.bat    same setup on Windows
-etl/                 load_staging.py, load_companies.py, make_sample_backtest.py, run_etl.py, validate.py
-sql/                 warehouse DDL and load (staging -> dw)
-metabase/            dashboard queries and screenshots
-docs/                diagrams and reports
+etl/                 ETL pipeline: run_etl.py (8 logged steps), loaders, backtest, validate.py, export_evidence.py
+sql/                 warehouse DDL, load (staging -> dw), incremental load, indexes/aggregates, OLAP queries
+olap/                run_timings.py: before/after tuning timings for the OLAP queries
+metabase/            dashboard and ETL-monitor queries, dashboard screenshots
+docs/                dataset notes, schema contract, ETL evidence (etl_evidence/), OLAP timings
 data/                raw CSV goes here (not committed); data/backtest/ holds the backtest CSVs
 ```
 

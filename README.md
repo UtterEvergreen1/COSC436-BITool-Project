@@ -99,7 +99,7 @@ Positions are sized against capital: each entry buys 5% of the strategy's $100,0
 ```bash
 python etl/load_companies.py data/sp500_companies.csv --benchmark
 ```
-**Warehouse schema** (creates schema `dw`; safe to re-run, it drops and recreates `dw`):
+**Warehouse schema** (creates schema `dw`; safe to re-run, it only creates what is missing):
 ```bash
 docker compose exec warehouse psql -U dw_admin -d trading_dw -v ON_ERROR_STOP=1 -f /sql/01_schema.sql
 ```

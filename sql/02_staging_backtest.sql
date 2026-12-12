@@ -37,3 +37,5 @@ CREATE TABLE IF NOT EXISTS staging.stg_bt_results (
   max_drawdown  NUMERIC(12,6),
   sharpe        NUMERIC(12,6)
 );
+
+TRUNCATE TABLE staging.stg_bt_strategies, staging.stg_bt_trades, staging.stg_bt_results;

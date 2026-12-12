@@ -22,7 +22,7 @@ python etl/run_etl.py                                         # the 8 logged ste
 | 1 | schema_dw | `sql/01_schema.sql`: create schema dw if missing |
 | 2 | load_staging | `etl/load_staging.py`: price CSV (+ the S&P 500 index) -> `staging.stg_market_ohlcv` |
 | 3 | load_companies | `etl/load_companies.py`: company CSV -> `staging.stg_company` |
-| 4 | staging_backtest | `sql/02_staging_backtest.sql`: recreate the empty `staging.stg_bt_*` tables |
+| 4 | staging_backtest | `sql/02_staging_backtest.sql`: create staging.stg_bt_* if missing, then truncate |
 | 5 | copy_backtest | strategies.csv, trades.csv, results.csv -> `staging.stg_bt_*` |
 | 6 | load_dw | `sql/03_load_dw.sql`: dimensions, then facts, then the derived views |
 | 7 | validate | `etl/validate.py`: checks stored in `etl.validation_result` |

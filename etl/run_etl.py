@@ -5,7 +5,7 @@ etl.etl_run_log (rows read / loaded / rejected, status, message):
   1. schema_dw          sql/01_schema.sql            creates schema dw if missing (never drops)
   2. load_staging       etl/load_staging.py          price CSV -> staging.stg_market_ohlcv
   3. load_companies     etl/load_companies.py        company CSV -> staging.stg_company
-  4. staging_backtest   sql/02_staging_backtest.sql  recreates staging.stg_bt_*
+  4. staging_backtest   sql/02_staging_backtest.sql  creates staging.stg_bt_* if missing, then truncates
   5. copy_backtest      strategies.csv, trades.csv, results.csv -> staging.stg_bt_*
   6. load_dw            sql/03_load_dw.sql           staging -> dw (dimensions, facts, views)
   7. validate           etl/validate.py              checks stored in etl.validation_result

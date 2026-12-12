@@ -155,7 +155,7 @@ FROM FactTrades t
 JOIN DimDate d        ON d.DateKey >= t.EntryDateKey AND d.DateKey < t.ExitDateKey AND d.IsTradingDay
 JOIN FactMarketData m ON m.InstrumentKey = t.InstrumentKey AND m.DateKey = d.DateKey
 GROUP BY t.StrategyKey, t.InstrumentKey, d.DateKey
-HAVING SUM(CASE WHEN t.Side = 'BUY' THEN t.Quantity ELSE -t.Quantity END) <> 0;
+HAVING SUM(CASE WHEN t.Side = 'BUY' THEN t.Quantity ELSE -t.Quantity END) <> 0
 WITH NO DATA;
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_positions ON mv_daily_positions (StrategyKey, InstrumentKey, DateKey);

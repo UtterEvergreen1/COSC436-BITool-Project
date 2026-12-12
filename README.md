@@ -80,6 +80,7 @@ pip install -r requirements.txt
 **Market data** (real Kaggle S&P 500 daily OHLCV, 2010-2024 — see `docs/dataset.md`):
 ```bash
 python etl/fetch_dataset.py                    # download once (~230 MB, CC0)
+python etl/fetch_benchmark.py                  # 2.3 MB: extends the ^GSPC benchmark back to 2010
 python etl/load_staging.py data/sp500_stocks.csv
 ```
 The loader also accepts the older file (`data/all_stocks_5yr.csv`, 2013-2018): columns are
@@ -98,7 +99,6 @@ Positions are sized against capital: each entry buys 5% of the strategy's $100,0
 ```bash
 python etl/load_companies.py data/sp500_companies.csv --benchmark
 ```
-
 **Warehouse schema** (creates schema `dw`; safe to re-run, it drops and recreates `dw`):
 ```bash
 docker compose exec warehouse psql -U dw_admin -d trading_dw -v ON_ERROR_STOP=1 -f /sql/01_schema.sql

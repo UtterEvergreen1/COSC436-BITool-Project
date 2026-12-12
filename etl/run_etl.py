@@ -109,11 +109,13 @@ def sql_step(conn, run_id, step_no, name, sql_file, before=None):
     return rows
 
 
-def load_staging_step(conn, run_id, step_no, csv_path, benchmark_csv=None):
+def load_staging_step(conn, run_id, step_no, csv_path, benchmark_csv=None,
+                      benchmark_history_csv=None):
     announce(step_no, "load_staging")
     try:
         read, loaded, rejected = load_staging.run(conn, csv_path, run_id, step_no=step_no,
-                                                 benchmark_csv=benchmark_csv)
+                                                 benchmark_csv=benchmark_csv,
+                                                 benchmark_history_csv=benchmark_history_csv)
     except Exception as e:                                   # the step logged itself as FAILED
         raise StepFailed(f"load_staging failed: {e}") from e
     print(f"    read {read:,}, loaded {loaded:,}, rejected {rejected:,}")
@@ -294,6 +296,9 @@ def main():
     p.add_argument("--benchmark", type=Path, default=None,
                    help="S&P 500 index CSV, e.g. data/sp500_index.csv, loaded as ^GSPC "
                         "(default: that file if it exists; otherwise no benchmark)")
+    p.add_argument("--benchmark-history", type=Path, default=None,
+                   help="older ^GSPC CSV, e.g. data/sp500_index_history.csv, extending ^GSPC "
+                        "back to 2010 (default: that file if it exists)")
     p.add_argument("--backtest-dir", type=Path, default=ROOT / "data" / "backtest",
                    help="folder with strategies.csv, trades.csv, results.csv (default: data/backtest)")
     p.add_argument("--incremental", action="store_true",
@@ -303,6 +308,8 @@ def main():
     mode = "incremental" if args.incremental else "full"
     companies = args.companies or default_if_exists(ROOT / "data" / "sp500_companies.csv")
     benchmark = args.benchmark or default_if_exists(ROOT / "data" / "sp500_index.csv")
+    benchmark_history = (args.benchmark_history
+                         or default_if_exists(ROOT / "data" / "sp500_index_history.csv"))
 
     conn = connect()
     ensure_etl_schema(conn)
@@ -316,7 +323,8 @@ def main():
             watermark_step(conn, run_id, 1, watermark, rows_before)
         else:
             sql_step(conn, run_id, 1, "schema_dw", SQL_DIR / "01_schema.sql")
-        load_staging_step(conn, run_id, 2, args.csv, benchmark_csv=benchmark)
+        load_staging_step(conn, run_id, 2, args.csv, benchmark_csv=benchmark,
+                          benchmark_history_csv=benchmark_history)
         load_companies_step(conn, run_id, 3, companies, explicit=args.companies is not None,
                             benchmark=benchmark is not None)
         sql_step(conn, run_id, 4, "staging_backtest", SQL_DIR / "02_staging_backtest.sql")

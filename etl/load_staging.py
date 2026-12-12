@@ -140,20 +140,44 @@ def _benchmark_frame(path):
     return df[COLUMNS]
 
 
-def append_benchmark(conn, run_id, csv_path):
+def append_benchmark(conn, run_id, csv_path, history_path=None, not_before=None):
     """Insert ^GSPC into staging.stg_market_ohlcv and its row into
     staging.stg_company (AssetClass/Sector 'Index').
 
     Called after the price load, in the same transaction, so staging stays the
     single source of truth and check 1 (staging rows = FactMarketData rows)
     keeps working with the benchmark included.
+
+    history_path (optional) is an older daily ^GSPC file (sp500_index_history.csv)
+    that reaches back to 1927. It is clamped twice, so the benchmark never invents
+    dates of its own:
+      * rows from not_before onward only - the first equity bar in the price file,
+        so DimDate does not suddenly gain 1927-2009 calendar rows; and
+      * rows before the first date in csv_path only - so the two sources never
+        overlap, csv_path stays authoritative, and no date can be loaded twice.
     """
-    if csv_path is None:
+    frames = []
+    if csv_path is not None:
+        path = Path(csv_path)
+        if not path.exists():
+            raise FileNotFoundError(f"benchmark file not found: {path}")
+        frames.append(_benchmark_frame(path))
+
+    if history_path is not None and Path(history_path).exists():
+        older = _benchmark_frame(Path(history_path))
+        if frames:
+            # trade_date is ISO text, so a plain string compare is a date compare.
+            older = older[older["trade_date"] < frames[0]["trade_date"].min()]
+        if not_before is not None:
+            floor = not_before.isoformat() if hasattr(not_before, "isoformat") else str(not_before)
+            older = older[older["trade_date"] >= floor]
+        frames.append(older)
+
+    if not frames:
         return 0
-    path = Path(csv_path)
-    if not path.exists():
-        raise FileNotFoundError(f"benchmark file not found: {path}")
-    frame = _benchmark_frame(path)
+
+    frame = pd.concat(frames, ignore_index=True)
+    frame = frame.drop_duplicates("trade_date", keep="first")
     with conn.cursor() as cur:
         cur.execute("DELETE FROM staging.stg_market_ohlcv WHERE ticker = %s", (BENCHMARK_TICKER,))
         loaded = _copy(cur, frame, "staging.stg_market_ohlcv", COLUMNS)
@@ -281,11 +305,13 @@ def load_message(source_name, info):
     return "; ".join(parts)
 
 
-def run(conn, csv_path, run_id, step_no=1, benchmark_csv=None):
+def run(conn, csv_path, run_id, step_no=1, benchmark_csv=None, benchmark_history_csv=None):
     """Extract, transform and load one CSV, logged as one step. Returns the counts.
 
     benchmark_csv (optional) is sp500_index.csv: its rows are appended as ^GSPC
     in the same step, so the benchmark is part of the single staging source.
+    benchmark_history_csv (optional) is sp500_index_history.csv: its rows before
+    the first date of benchmark_csv are appended too, extending ^GSPC back to 2010.
     """
     log = StepLog(conn, run_id, step_no, "load_staging")
     rows_read = loaded = rejected = None
@@ -297,7 +323,12 @@ def run(conn, csv_path, run_id, step_no=1, benchmark_csv=None):
         loaded = load(conn, clean, rejects, run_id, Path(csv_path).name)
         benchmark_loaded = 0
         if benchmark_csv is not None:
-            benchmark_loaded = append_benchmark(conn, run_id, benchmark_csv)
+            # The benchmark may only cover dates the equities already define, or
+            # DimDate would gain calendar rows for years the simulation never sees.
+            equity_start = clean["trade_date"].min() if len(clean) else None
+            benchmark_loaded = append_benchmark(conn, run_id, benchmark_csv,
+                                                history_path=benchmark_history_csv,
+                                                not_before=equity_start)
             loaded += benchmark_loaded
             rows_read += benchmark_loaded
         conn.commit()
@@ -317,12 +348,16 @@ def main():
     p.add_argument("csv", type=Path, help="e.g. data/sp500_stocks.csv")
     p.add_argument("--benchmark", type=Path, default=None,
                    help="S&P 500 index CSV, e.g. data/sp500_index.csv, appended as ^GSPC")
+    p.add_argument("--benchmark-history", type=Path, default=None,
+                   help="older ^GSPC CSV, e.g. data/sp500_index_history.csv; its rows before "
+                        "the first --benchmark date extend the benchmark back to 2010")
     args = p.parse_args()
     conn = connect()
     try:
         ensure_etl_schema(conn)
         run_id = new_run_id(conn)
-        rows_read, loaded, rejected = run(conn, args.csv, run_id, benchmark_csv=args.benchmark)
+        rows_read, loaded, rejected = run(conn, args.csv, run_id, benchmark_csv=args.benchmark,
+                                          benchmark_history_csv=args.benchmark_history)
         with conn.cursor() as cur:
             cur.execute("SELECT message FROM etl.etl_run_log "
                         "WHERE run_id = %s ORDER BY log_id DESC LIMIT 1", (run_id,))

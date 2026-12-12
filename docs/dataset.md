@@ -118,7 +118,6 @@ Revenuegrowth,City,State,Country,Fulltimeemployees,Longbusinesssummary,Weight
   `^GSPC` has to be tagged `'Index'` explicitly.
 - **Tickers already use dashes**: `BRK-B`, `BF-B`. Task N3 still says "turn `BRK.B` into
   `BRK-B`", but there is nothing to turn — that step can be dropped.
-
 ## The index file (`sp500_index.csv`)
 
 This is our benchmark for task N6 and dashboard question Q10 ("did our strategies beat the
@@ -129,15 +128,54 @@ quotes in SQL: `"S&P500"`.
 
 It has 2,517 rows, no gaps, running from **28 November 2014 to 27 November 2024**.
 
-That start date matters. **The benchmark begins in late 2014, not 2010.** Any chart that
-compares a strategy's cumulative return with the index can only start in 2014, so:
-
-- Q10 and the slide should say "2014–2024 benchmark window".
-- Limitations (task C4) should mention it, so it reads as a known boundary rather than an
-  oversight.
+That start date is too late to compare against the backtest, which trades from 2010, so a
+second pinned file fills the gap — see the next section. `sp500_index.csv` still stays
+authoritative wherever it has data; the extension is only used *before* its first row.
 
 The values are index points, so they load as `Close` with asset class `Index` and sector
 `Index`, and they must be kept out of the backtest (task N6).
+
+## The index history file (`sp500_index_history.csv`)
+
+Our benchmark against the passive index used to be impossible before late 2014: any chart that
+compared a strategy's cumulative return with `^GSPC` had to start in 2014, while the strategies
+traded from 2010. That made the strategies look better than they were, because they were handed
+four extra years of a bull market the index was not measured on.
+
+So we pin one more source for the gap: Kaggle
+`paveljurke/s-and-p-500-gspc-historical-data`, **version 830** — daily `^GSPC` bars from
+30 December 1927 onwards, 24,851 rows, SHA-256 `7b77dbff…` (pinned in `etl/fetch_benchmark.py`,
+fetched with `python etl/fetch_benchmark.py`).
+
+Only the rows the ETL can actually use are loaded. `append_benchmark()` clamps the file twice:
+before the first date in `sp500_index.csv` (so the two sources never overlap and a date can
+never be loaded twice or disagree), and not earlier than the first equity bar (so `DimDate`
+does not gain 1927–2009 calendar rows for years the simulation never sees).
+
+Result: **3,752 index bars, 4 January 2010 → 27 November 2024.** `DimDate` is unchanged at
+2010–2024, and all graded checks still pass.
+
+How the two sources were found to agree, before pinning:
+
+| Check | Result |
+|---|---|
+| Dates covered by both files | 2,517 |
+| Mean absolute difference | 0.0027 index points |
+| Worst single day | 0.12% (2021-08-11) |
+| Trading days 2010-01-04 → 2014-11-27 missing from the new file | 0 |
+| Rows in the new file that are not trading days in our data | 0 |
+| Level on 2010-01-04 | 1132.99 (correct) |
+
+Both files are Yahoo-format `^GSPC` data, which is why they agree to the cent.
+
+**What this changes in the report.** The comparison can now run 2010–2024, and the honest
+answer is uncomfortable: over the full fifteen years the index returns about 459% (12.2%
+compound annual) against 198–234% (7.6–8.8%) for the three simulated strategies. Writing that
+down is better than the old 2014-only chart, which quietly favoured the strategies.
+
+One caveat to state: `^GSPC` is a **price** index. `AdjClose` equals `Close` on all 3,752 rows
+because there are no dividends to adjust for, so the benchmark is understated by roughly 1.5–2%
+a year. The real gap is wider, not narrower.
 
 ## How much data this puts in the warehouse
 
@@ -163,7 +201,8 @@ What we must be honest about:
   that were dropped before that are invisible, which flatters any backtest.
 - **The data stops at 27 November 2024.** Do not write "updated daily" or "up to today"
   anywhere in the report — the claim in the task plan is out of date.
-- **The benchmark only starts in 2014.**
+- **The benchmark is a price index, not a total-return index.** No dividends are included, so
+  the index's own return is understated by about 1.5–2% a year.
 - **Daily bars only**, so intraday behaviour is out of scope.
 - One company (`PYPL`) appears in the company file but has no prices.
 

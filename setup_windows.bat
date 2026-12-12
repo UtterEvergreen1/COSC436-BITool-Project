@@ -72,6 +72,8 @@ echo.
 echo === 5/7 Fetching the dataset ===
 python etl\fetch_dataset.py
 if errorlevel 1 goto :fail
+python etl\fetch_benchmark.py
+if errorlevel 1 goto :fail
 
 REM 6. Backtest
 echo.

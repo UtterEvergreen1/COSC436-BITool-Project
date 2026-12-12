@@ -134,30 +134,59 @@ ORDER BY result_id;
 
 -- Q10  Strategies against the S&P 500  [Line; X = Month, Y = Cumulative return (%), series = Series]
 --      Strategy: cumulative realised P&L / InitialCapital. Benchmark: the S&P 500 (^GSPC,
---      loaded by N6) from its first month-end in the range. Empty benchmark line until N6.
-WITH strat AS (
+--      loaded by N6, now reaching back to 2010 via sp500_index_history.csv).
+--
+--      Two things make this chart honest:
+--        * `win` clamps both lines to the first month where BOTH have data. The strategies
+--          trade from 2010 and (before the history file) the index only started in late 2014,
+--          so an unclamped chart credits the strategies with four extra bull-market years.
+--        * `base` anchors the index to the month-END BEFORE the first month shown, so the
+--          index's first point measures the same month the strategies' first point does.
+--          Using FIRST_VALUE inside the range instead would silently skip a month.
+--      Both stay correct when the start_date/end_date filters move the window: window_start
+--      is derived from the already-filtered strategy rows.
+WITH win AS (
+  SELECT GREATEST(
+           (SELECT MIN(MonthStart) FROM dw.mv_monthly_pnl),
+           (SELECT MIN(d.MonthStart)
+              FROM dw.FactMarketData m
+              JOIN dw.DimInstrument i ON i.InstrumentKey = m.InstrumentKey AND i.Symbol = '^GSPC'
+              JOIN dw.DimDate d       ON d.DateKey = m.DateKey AND d.IsMonthEnd)
+         ) AS common_start
+), strat AS (
   SELECT p.MonthStart,
          p.StrategyName AS series,
          100 * SUM(p.PnL) OVER (PARTITION BY p.StrategyName ORDER BY p.MonthStart)
              / s.InitialCapital AS cum_return
   FROM dw.mv_monthly_pnl p
   JOIN dw.DimStrategy s ON s.StrategyKey = p.StrategyKey
-  WHERE 1 = 1
+  WHERE p.MonthStart >= (SELECT common_start FROM win)
     [[AND p.MonthStart >= {{start_date}}]]
     [[AND p.MonthStart <= {{end_date}}]]
+), window_start AS (
+  SELECT MIN(MonthStart) AS m FROM strat
+), base AS (
+  SELECT m.AdjClose AS base_close
+  FROM dw.FactMarketData m
+  JOIN dw.DimInstrument i ON i.InstrumentKey = m.InstrumentKey AND i.Symbol = '^GSPC'
+  JOIN dw.DimDate d       ON d.DateKey = m.DateKey AND d.IsMonthEnd
+  WHERE d.MonthStart < (SELECT m FROM window_start)
+  ORDER BY d.MonthStart DESC
+  LIMIT 1
 ), bench AS (
-  SELECT d.MonthStart, m.AdjClose
+  SELECT d.MonthStart, m.AdjClose,
+         COALESCE((SELECT base_close FROM base),
+                  FIRST_VALUE(m.AdjClose) OVER (ORDER BY d.MonthStart)) AS anchor
   FROM dw.FactMarketData m
   JOIN dw.DimInstrument i ON i.InstrumentKey = m.InstrumentKey AND i.Symbol = '^GSPC'
   JOIN dw.DimDate d       ON d.DateKey       = m.DateKey AND d.IsMonthEnd
-  WHERE 1 = 1
+  WHERE d.MonthStart >= (SELECT m FROM window_start)
     [[AND d.MonthStart >= {{start_date}}]]
     [[AND d.MonthStart <= {{end_date}}]]
 )
 SELECT MonthStart AS "Month", series AS "Series", ROUND(cum_return, 2) AS "Cumulative return (%)"
 FROM strat
 UNION ALL
-SELECT MonthStart, 'S&P 500',
-       ROUND(100 * (AdjClose / FIRST_VALUE(AdjClose) OVER (ORDER BY MonthStart) - 1), 2)
+SELECT MonthStart, 'S&P 500', ROUND(100 * (AdjClose / anchor - 1), 2)
 FROM bench
 ORDER BY 1, 2;

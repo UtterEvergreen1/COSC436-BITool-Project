@@ -18,10 +18,17 @@ newest version has prices for only 172 of 503 companies, and Apple is not one of
 | `sp500_stocks.csv` | 1,887,256 (1,783,262 with prices) | 4 Jan 2010 → 27 Nov 2024 | `FactMarketData` |
 | `sp500_companies.csv` | 503 | — | `DimInstrument` |
 | `sp500_index.csv` | 2,517 | 28 Nov 2014 → 27 Nov 2024 | `^GSPC` benchmark (N6, Q10) |
+| `sp500_index_history.csv` | 24,851 (only 2010-01-04 → 2014-11-26 is loaded) | 30 Dec 1927 → 7 Dec 2026 | extends `^GSPC` back to 2010 |
 
 The stock file keeps a row for every company on every trading day, so about 104,000 of those
 rows are blank padding. Skip them, count them, and don't reject them — detail in
 `docs/dataset.md`.
+
+`sp500_index_history.csv` is a second, pinned source (`paveljurke/s-and-p-500-gspc-historical-data`
+version 830, fetched by `etl/fetch_benchmark.py`). It reaches back to 1927, but the ETL only uses
+the rows between 4 January 2010 and the first date in `sp500_index.csv`, so the benchmark covers
+the same window as the strategies without inventing calendar days. `sp500_index.csv` stays
+authoritative wherever it has data.
 
 ## The old file
 

@@ -65,6 +65,7 @@ python etl/wait_for_db.py --timeout 180
 # 5. Data
 log "5/7 Fetching the dataset"
 python etl/fetch_dataset.py
+python etl/fetch_benchmark.py
 
 # 6. Backtest
 log "6/7 Running the backtest (all tickers, no trade limit)"

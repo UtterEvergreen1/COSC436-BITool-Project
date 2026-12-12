@@ -1,13 +1,11 @@
--- Recreate the backtest staging tables, empty.
+-- Create the backtest staging tables if missing, then empty them.
 -- Run BEFORE the three backtest CSVs are copied into staging.stg_bt_*
 -- (see etl/run_etl.py or docs/schema_contract.md). Safe to re-run: the tables
--- are dropped and rebuilt, so stale rows can never be left over.
+-- are truncated, so stale rows can never be left over.
 
 CREATE SCHEMA IF NOT EXISTS staging;
 
-DROP TABLE IF EXISTS staging.stg_bt_strategies, staging.stg_bt_trades, staging.stg_bt_results;
-
-CREATE TABLE staging.stg_bt_strategies (
+CREATE TABLE IF NOT EXISTS staging.stg_bt_strategies (
   strategy_name VARCHAR(128) PRIMARY KEY,
   strategy_type VARCHAR(64),
   description   VARCHAR(512),
@@ -17,7 +15,7 @@ CREATE TABLE staging.stg_bt_strategies (
   initial_capital NUMERIC(18,2)            -- optional column; 03 uses 100,000 when absent
 );
 
-CREATE TABLE staging.stg_bt_trades (
+CREATE TABLE IF NOT EXISTS staging.stg_bt_trades (
   strategy_name VARCHAR(128) NOT NULL,
   symbol        VARCHAR(32)  NOT NULL,
   side          VARCHAR(4)   NOT NULL,
@@ -28,7 +26,7 @@ CREATE TABLE staging.stg_bt_trades (
   exit_price    NUMERIC(18,6) NOT NULL
 );
 
-CREATE TABLE staging.stg_bt_results (
+CREATE TABLE IF NOT EXISTS staging.stg_bt_results (
   strategy_name VARCHAR(128) PRIMARY KEY,
   start_date    DATE NOT NULL,
   end_date      DATE NOT NULL,

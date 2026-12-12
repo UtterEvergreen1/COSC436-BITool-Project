@@ -25,9 +25,6 @@ BEGIN
     END IF;
 END $$;
 
--- The derived objects depend on the facts, so drop them before truncating.
-DROP MATERIALIZED VIEW IF EXISTS mv_daily_positions;
-DROP VIEW IF EXISTS v_strategy_performance;
 
 TRUNCATE TABLE FactTrades, FactMarketData, DimDate, DimInstrument, DimStrategy;
 
@@ -150,7 +147,7 @@ END $$;
 --     not including, its exit day. Valued at that day's Close. Materialized because
 --     it expands every trade into one row per day held (hundreds of thousands of rows).
 --     Refresh after a reload: REFRESH MATERIALIZED VIEW dw.mv_daily_positions;
-CREATE MATERIALIZED VIEW mv_daily_positions AS
+CREATE MATERIALIZED VIEW IF NOT EXISTS mv_daily_positions AS
 SELECT t.StrategyKey, t.InstrumentKey, d.DateKey,
        SUM(CASE WHEN t.Side = 'BUY' THEN t.Quantity ELSE -t.Quantity END)           AS Quantity,
        SUM(CASE WHEN t.Side = 'BUY' THEN t.Quantity ELSE -t.Quantity END * m.Close) AS MarketValue
@@ -159,9 +156,12 @@ JOIN DimDate d        ON d.DateKey >= t.EntryDateKey AND d.DateKey < t.ExitDateK
 JOIN FactMarketData m ON m.InstrumentKey = t.InstrumentKey AND m.DateKey = d.DateKey
 GROUP BY t.StrategyKey, t.InstrumentKey, d.DateKey
 HAVING SUM(CASE WHEN t.Side = 'BUY' THEN t.Quantity ELSE -t.Quantity END) <> 0;
+WITH NO DATA;
 
-CREATE UNIQUE INDEX ux_mv_positions ON mv_daily_positions (StrategyKey, InstrumentKey, DateKey);
-CREATE INDEX ix_mv_positions_date  ON mv_daily_positions (DateKey);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_mv_positions ON mv_daily_positions (StrategyKey, InstrumentKey, DateKey);
+CREATE INDEX IF NOT EXISTS ix_mv_positions_date ON mv_daily_positions (DateKey);
+
+REFRESH MATERIALIZED VIEW mv_daily_positions;
 
 -- 6b. Strategy performance: one row per strategy, computed from FactTrades.
 --     Same formulas as the backtest engine (data/backtest/README.md):
@@ -169,7 +169,7 @@ CREATE INDEX ix_mv_positions_date  ON mv_daily_positions (DateKey);
 --                          trading day from the first entry to the last exit (0 if none)
 --       Sharpe           = mean(r_d) / stddev_samp(r_d) * sqrt(252), risk-free rate 0
 --       equity_d         = InitialCapital + cumulative P&L;  MaxDrawdown = min(equity / running max - 1)
-CREATE VIEW v_strategy_performance AS
+CREATE OR REPLACE VIEW v_strategy_performance AS
 WITH per_trade AS (
   SELECT StrategyKey,
          MIN(EntryDateKey) AS StartDateKey, MAX(ExitDateKey) AS EndDateKey,

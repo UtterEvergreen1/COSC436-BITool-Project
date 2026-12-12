@@ -19,7 +19,7 @@ python etl/run_etl.py                                         # the 8 logged ste
 
 | # | Step | What |
 |---|---|---|
-| 1 | schema_dw | `sql/01_schema.sql`: drop and recreate schema `dw` |
+| 1 | schema_dw | `sql/01_schema.sql`: create schema dw if missing |
 | 2 | load_staging | `etl/load_staging.py`: price CSV (+ the S&P 500 index) -> `staging.stg_market_ohlcv` |
 | 3 | load_companies | `etl/load_companies.py`: company CSV -> `staging.stg_company` |
 | 4 | staging_backtest | `sql/02_staging_backtest.sql`: recreate the empty `staging.stg_bt_*` tables |

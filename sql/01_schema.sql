@@ -1,14 +1,12 @@
--- Build (or rebuild) the `dw` schema. It drops and recreates the schema, so it
--- is safe to run again after every change. Run BEFORE 03_load_dw.sql.
+-- Create the dw schema and tables if they don't exist. Never drops anything, so it is safe to re-run; a full reload truncates in 03_load_dw.sql.
 --
 -- Run order: 01_schema.sql -> load_staging.py -> load_companies.py -> 02_staging_backtest.sql ->
 -- copy the three backtest CSVs -> 03_load_dw.sql -> validate.py
 
-DROP SCHEMA IF EXISTS dw CASCADE;
-CREATE SCHEMA dw;
+CREATE SCHEMA IF NOT EXISTS dw;
 SET search_path TO dw, public;
 
-CREATE TABLE DimDate (
+CREATE TABLE IF NOT EXISTS DimDate (
   DateKey       INT         NOT NULL PRIMARY KEY,   
   FullDate      DATE        NOT NULL UNIQUE,
   Year          SMALLINT    NOT NULL,
@@ -25,7 +23,7 @@ CREATE TABLE DimDate (
   TradingDayNum INT                                  
 );
 
-CREATE TABLE DimInstrument (
+CREATE TABLE IF NOT EXISTS DimInstrument (
   InstrumentKey INT         NOT NULL PRIMARY KEY,
   Symbol        VARCHAR(32) NOT NULL UNIQUE,
   AssetClass    VARCHAR(64) NOT NULL,                -- 'Equity' for stocks, 'Index' for the S&P 500 benchmark
@@ -39,7 +37,7 @@ CREATE TABLE DimInstrument (
   Headquarters  VARCHAR(256) NOT NULL                                  
 );
 
-CREATE TABLE DimStrategy (
+CREATE TABLE IF NOT EXISTS DimStrategy (
   StrategyKey         INT          NOT NULL PRIMARY KEY,
   StrategyName        VARCHAR(128) NOT NULL UNIQUE,
   StrategyType        VARCHAR(64),
@@ -50,7 +48,7 @@ CREATE TABLE DimStrategy (
   InitialCapital      NUMERIC(18,2) NOT NULL DEFAULT 100000 CHECK (InitialCapital > 0)
 );
 
-CREATE TABLE FactMarketData (
+CREATE TABLE IF NOT EXISTS FactMarketData (
   MarketDataKey BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   InstrumentKey INT    NOT NULL REFERENCES DimInstrument (InstrumentKey),
   DateKey       INT    NOT NULL REFERENCES DimDate (DateKey),
@@ -64,7 +62,7 @@ CREATE TABLE FactMarketData (
   DailyReturn   NUMERIC(14,8) -- AdjClose / previous bar's AdjClose - 1; NULL on each instrument's first bar
 );
 
-CREATE TABLE FactTrades (
+CREATE TABLE IF NOT EXISTS FactTrades (
   TradeKey BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   InstrumentKey INT NOT NULL REFERENCES DimInstrument (InstrumentKey),
   StrategyKey   INT NOT NULL REFERENCES DimStrategy (StrategyKey),

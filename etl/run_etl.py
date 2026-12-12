@@ -2,7 +2,7 @@
 Run the whole warehouse load in 8 logged steps. Every step writes a row to
 etl.etl_run_log (rows read / loaded / rejected, status, message):
 
-  1. schema_dw          sql/01_schema.sql            drops and recreates schema dw
+  1. schema_dw          sql/01_schema.sql            creates schema dw if missing (never drops)
   2. load_staging       etl/load_staging.py          price CSV -> staging.stg_market_ohlcv
   3. load_companies     etl/load_companies.py        company CSV -> staging.stg_company
   4. staging_backtest   sql/02_staging_backtest.sql  recreates staging.stg_bt_*
